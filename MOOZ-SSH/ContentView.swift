@@ -1,61 +1,56 @@
-//
-//  ContentView.swift
-//  MOOZ-SSH
-//
-//  Created by Farid on 22.11.2025.
-//
-
 import SwiftUI
-import SwiftData
 
 struct ContentView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var items: [Item]
+    @StateObject private var viewModel = ConnectionViewModel()
 
     var body: some View {
-        NavigationSplitView {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))")
-                    } label: {
-                        Text(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))
+        NavigationView {
+            Form {
+                Section(header: Text("Server Details")) {
+                    TextField("Host / IP Address", text: $viewModel.host)
+                        .keyboardType(.URL)
+                        .autocapitalization(.none)
+
+                    TextField("Port", text: $viewModel.port)
+                        .keyboardType(.numberPad)
+                }
+
+                Section(header: Text("Authentication")) {
+                    TextField("Username", text: $viewModel.username)
+                        .autocapitalization(.none)
+
+                    Picker("Auth Type", selection: $viewModel.authType) {
+                        ForEach(SSHConfig.AuthType.allCases) { type in
+                            Text(type.rawValue.capitalized).tag(type)
+                        }
+                    }
+                    .pickerStyle(SegmentedPickerStyle())
+
+                    if viewModel.authType == .password {
+                        SecureField("Password", text: $viewModel.password)
+                    } else {
+                        TextEditor(text: $viewModel.privateKey)
+                            .frame(height: 100)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .stroke(Color.gray.opacity(0.2), lineWidth: 1)
+                            )
                     }
                 }
-                .onDelete(perform: deleteItems)
-            }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
-                }
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
+
+                Section {
+                    Button(action: viewModel.toggleConnection) {
+                        HStack {
+                            Spacer()
+                            Text(viewModel.isConnected ? "Disconnect" : "Connect")
+                                .foregroundColor(viewModel.isConnected ? .red : .blue)
+                                .fontWeight(.bold)
+                            Spacer()
+                        }
                     }
                 }
             }
-        } detail: {
-            Text("Select an item")
+            .navigationTitle("MOOZ SSH")
         }
     }
-
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(timestamp: Date())
-            modelContext.insert(newItem)
-        }
-    }
-
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(items[index])
-            }
-        }
-    }
-}
-
-#Preview {
-    ContentView()
-        .modelContainer(for: Item.self, inMemory: true)
 }
